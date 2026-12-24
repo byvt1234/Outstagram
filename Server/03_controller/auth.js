@@ -50,7 +50,7 @@ export async function signup(req, res) {
         }
 
         // 4. 아이디 중복 확인
-        const foundUserid = await userRepository.findByUserid(userid)
+        const foundUserid = await userRepository.findByUserid(userid) // { _id: ObjectId } User.exists({ _id: })
 
         if (foundUserid) {
             return res.status(409).json({

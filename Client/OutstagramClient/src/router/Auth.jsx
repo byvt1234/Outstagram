@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import constRole from "./role"
 import apiFetch from "../api/apiClient"
-import { Outlet, useNavigate } from "react-router"
+import { Outlet, useLocation, useNavigate } from "react-router"
 
 export default function Auth({ role, children }) {
   const [checking, setChecking] = useState(true) 
@@ -9,6 +9,7 @@ export default function Auth({ role, children }) {
   
   // 토큰이 존재한다면 서버에 요청해보기
   const navigate = useNavigate();
+  const location = useLocation()
 
 
   // 현재 localStorage의 token 값을 읽어서
@@ -39,7 +40,7 @@ export default function Auth({ role, children }) {
     }
 
     checkUserLogin()
-  }, [])
+  }, [location.pathname])
 
   useEffect(() => {
     // 확인중이면 결과 산출 기다리기

@@ -1,6 +1,7 @@
 
 import { useState, useEffect } from "react"
-import { useNavigate } from "react-router-dom"
+import { useNavigate } from "react-router"
+import handleLogout from "../utils/logout"
 
 export default function Mainpage() {
     const API_URL = "http://localhost:8080/api/posts"
@@ -10,7 +11,7 @@ export default function Mainpage() {
     const [page, setPage] = useState(1)
     const [size] = useState(10)
     const [keyword, setKeyword] = useState("")
-    const [sort, setSort] = useState("latest")
+    const [sort, setSort] = useState("newest")
     const [pagination, setPagination] = useState(null)
 
     const [loading, setLoading] = useState(false)
@@ -19,7 +20,6 @@ export default function Mainpage() {
     const navigate = useNavigate()
     const fetchPosts = async () => {
       const params = new URLSearchParams({
-
         page,
         size,
         keyword,
@@ -44,7 +44,7 @@ export default function Mainpage() {
 
     useEffect(() => {
         fetchPosts()
-    }, [])
+    }, [page, size, sort])
 
     if (loading) return <h2>Loading...</h2>
     if (error) return <h2>{error}</h2>
@@ -53,11 +53,17 @@ export default function Mainpage() {
       <div>
         <div >
           <input type="text" placeholder="검색어를 입력하세요" value={keyword} onChange={(e) => setKeyword(e.target.value)}/>
-          <button onClick={() => {
+          <button onClick={async () => {
             setPage(1)
+            await fetchPosts()
         }}>검색</button>
+        <select value={sort} onChange={e => setSort(e.target.value)}>
+          <option value="newest">최신순</option>
+          <option value="latest">오래된순</option>
+          <option value="mostViewed">조회수순</option>
+        </select>
         <button onClick={() => navigate('/mypage')}>마이페이지</button>
-        <button onClick={() => navigate('/')}>로그아웃</button>
+        <button onClick={() => handleLogout({navigate})}>로그아웃</button>
         </div>
         
         <hr />
@@ -73,14 +79,19 @@ export default function Mainpage() {
                 <li key={post.postId} className="post-item" onClick={() => navigate(`/post/${post.postId}`)}>
                   <h3>{post.title}</h3>
                   <p>{post.content}</p>
-                  <p>작성일 : {post.createdAt.split("T")[0]}</p>
+                  <p>작성일 : {post.createdAt.split("T")[0]} {post.createdAt.split("T")[1].substring(0, 5)}</p>
                   <p>작성자 : {post.authorUserid}</p>
+                  <p>조회수 : {post.viewCount}</p>
                 </li>))}
             </ul>
-            <button disabled={page === 1} onClick={() => setPage(page - 1)}>이전</button><span>{page}</span>
-            <button disabled={!pagination?.hasNext} onClick={() => setPage(page + 1)}>다음</button>
+            <button disabled={page === 1} onClick={() => { 
+              setPage(page - 1)
+            }}>이전</button><span>{page}</span>
+            <button disabled={!pagination?.hasNext} onClick={() => {
+              setPage(page + 1)
+            }}>다음</button>
         </div>
-        <button  onClick={() => {console.log("글쓰기")}}>+</button>
+        <button  onClick={() => {navigate("/write")}}>📝</button>
       </div>
     )
 }

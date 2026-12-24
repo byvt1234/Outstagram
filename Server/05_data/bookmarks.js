@@ -7,7 +7,14 @@ import Bookmark from "../103_models/bookmark.js";
  * 없으면 null
  */
 export async function checkUserBookmarkPostById({ userId, postId }) {
+  try {
     return await Bookmark.exists({ userId, postId })
+  } catch(error) {
+    logger("/05_data/bookmark.js checkUserBookmarkPostById",
+      `error: ${error.message}`
+    )
+    throw error
+  }
 }
 
 // 북마크 조회
@@ -25,7 +32,14 @@ export async function createBookmark({ userId, postId }) {
 
 // 북마트 삭제
 export async function deleteBookmark({ userId, postId }) {
+  try {
     return await Bookmark.deleteOne({ userId, postId })
+  } catch(error) {
+    logger("/05_data/bookmark.js deleteBookmark",
+      `error: ${error.message}`
+    )
+    throw error
+  }
 }
 
 
@@ -36,4 +50,10 @@ export async function deleteBookmark({ userId, postId }) {
  */
 export async function deleteAllByPostId({ postId, session }) {
     return await Bookmark.deleteMany({ postId: postId }).session(session)
+}
+
+export async function getBookmarkedPostsByUserId({ userId }) {
+  return await Bookmark.find({ userId })
+      .populate("postId")
+      .sort({ createdAt: -1})
 }

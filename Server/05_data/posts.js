@@ -59,6 +59,7 @@
 // }
 // // // // // // // // // // // // // // // // // // // // // // // // // // // // // // 
 
+import Bookmark from "../103_models/bookmark.js"
 import Post from "../103_models/post.js"
 
 // {
@@ -212,4 +213,8 @@ export async function increasePostView({ postId, count }) {
             runValidators: true
         }
     )
+}
+
+export async function getAllByUserId(userId) {
+  return await Post.find({ authorId: userId })
 }

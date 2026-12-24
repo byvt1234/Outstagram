@@ -3,7 +3,6 @@ import MainLayout from "../layout/MainLayout"
 import constRole from "./role"
 import Auth from "./Auth"
 import LandingPage from "../pages/LandingPage"
-import SigninPage from "../pages/SigninPage"
 import MainPage from "../pages/MainPage"
 import UserEditPage from "../pages/UserEditPage"
 import MyPage from "../pages/MyPage"
@@ -11,6 +10,8 @@ import PostWritePage from "../pages/PostWritePage"
 import PostDetailPage from "../pages/PostDetailPage"
 import NotFoundPage from "../pages/error/NotFoundPage"
 import ErrorPage from "../pages/error/ErrorPage"
+import Signup from "../pages/signup/Signup"
+import EditProfilePage from "../components/editprofile/EditProfilePage"
 
 export const router = createBrowserRouter([
   {
@@ -29,16 +30,16 @@ export const router = createBrowserRouter([
       },
       // 회원가입 페이지
       {
-        path: "/signin",
+        path: "signup",
         element: (
           <Auth role={constRole.GUEST}>
-            <SigninPage />
+            <Signup />
           </Auth>
         )
       },
       // 메인 페이지
       {
-        path: "/main",
+        path: "main",
         element: (
           <Auth role={constRole.LOGIN}>
             <MainPage />
@@ -46,7 +47,7 @@ export const router = createBrowserRouter([
         )
       },
       {
-        path: "/post/:postId",
+        path: "post/:postId",
         element: (
           <Auth role={constRole.LOGIN}>
             <PostDetailPage />
@@ -54,23 +55,21 @@ export const router = createBrowserRouter([
         )
       },
       {
-        path: "/mypage",
-        element: (
-          <Auth role={constRole.LOGIN}>
-            <MyPage />
-          </Auth>
-        )
+        path: "mypage",
+        element: <Auth role={constRole.LOGIN} />,
+        children: [
+          {
+            index: true,
+            element: <MyPage />
+          },
+          {
+            path: "edit",
+            element: <EditProfilePage />
+          },
+        ]
       },
       {
-        path: "/edit",
-        element: (
-          <Auth role={constRole.LOGIN}>
-            <UserEditPage />
-          </Auth>
-        )
-      },
-      {
-        path: "/write",
+        path: "write",
         element: (
           <Auth role={constRole.LOGIN}>
             <PostWritePage />
@@ -78,7 +77,7 @@ export const router = createBrowserRouter([
         )
       },
       {
-        path: "/*",
+        path: "*",
         element: (
           <Auth role={constRole.PUBLIC}>
             <NotFoundPage />

@@ -1,4 +1,5 @@
 import * as bookmarkService from "../04_service/bookmarks.js"
+import logger from "../102_utils/log.js";
 
 // getMyBookmarks
 export async function getMyBookmarks(req, res) {
@@ -34,7 +35,7 @@ export async function getMyBookmarks(req, res) {
 // createBookmark
 export async function createBookmark(req, res) {
     try {
-        const userId = req.userId
+        const userId = req.id
         const { postId } = req.params
         await bookmarkService.createBookmark({ userId, postId })
 
@@ -46,6 +47,9 @@ export async function createBookmark(req, res) {
             }
         })
     } catch (error) {
+      logger("/03_controller/bookmark.js createBookmark",
+        `error: ${error.message}`
+      )
         if(error.message === "게시글을 찾을 수 없습니다") {
             return res.status(404).json({
                 success: false,
@@ -70,12 +74,18 @@ export async function createBookmark(req, res) {
 // deleteBookmark
 export async function deleteBookmark(req, res) {
     try {
-        const userId = req.userId
+        const userId = req.id
         const { postId } = req.params
+        logger("/03_controller/bookmark.js deleteBookmark",
+          `userId: ${userId} postId: ${postId}`
+        )
         await bookmarkService.deleteBookmark({ userId, postId })
 
         return res.status(204).send()
     } catch (error) {
+      logger("/03_controller/bookmark.js deleteBookmark",
+        `error: ${error.message}`
+      )
         if (error.message === "북마크를 찾을 수 없습니다") {
             return res.status(404).json({
                 success: false,

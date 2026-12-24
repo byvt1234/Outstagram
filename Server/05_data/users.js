@@ -36,6 +36,7 @@
  *  }
  */
 
+import logger from "../102_utils/log.js";
 import User from "../103_models/user.js";
 
 
@@ -64,10 +65,10 @@ export async function createUser({ userid, passwordHash, name, nickName, email }
 }
 
 // 회원가입 및 아이디 중복 확인용
-export async function findByUserid(userid) {
-  return User.findOne({ userid })
-    .select("_id")
-}
+// export async function findByUserid(userid) {
+//   return User.findOne({ userid })
+//     .select("_id")
+// }
 
 // 이메일로 회원 중복확인
 export async function findByEmail(email) {
@@ -87,11 +88,9 @@ export async function findByEmail(email) {
  * createdAt: Date,
  * updatedAt: Date
  */
-// 아이디로 회원 찾기
-// export async function findByUserid(userid) {
-//   return await User.findOne({ userid }).select("_id userid name email createdAt updatedAt")
-// }
-
+export async function findByUserid(userid) {
+  return await User.findOne({ userid }).select("_id userid name email createdAt updatedAt")
+}
 
 /**
  * users.userid를 통해 사용자의 모든 컬럼 뽑아주기 (passwordHash 포함)
@@ -156,4 +155,44 @@ export async function findById(id) {
  */
 export async function findByIdIncludePassword(id) {
   return await User.findById(id).select("_id userid passwordHash name email createdAt updatedAt")
+}
+
+/**
+ * 회원정보 수정
+ *
+ * input:
+ * - id: 로그인 사용자의 _id
+ * - updateData: 수정할 필드
+ *
+ * output:
+ * - 수정된 사용자 정보
+ */
+export async function updateById(id, updateData) {
+  logger("/05_data/users.js updateById",
+    `updateData: ${JSON.stringify(updateData)}`
+  )
+  return await User.findByIdAndUpdate(
+    id,
+    {
+      $set: updateData
+    },
+    {
+      new: true,          // 수정된 결과를 반환
+      runValidators: true // Schema 유효성 검사 실행
+    }
+  ).select("_id userid name email createdAt updatedAt");
+}
+
+/**
+ * 회원 삭제
+ *
+ * input:
+ * - id: 로그인 사용자의 _id
+ *
+ * output:
+ * - 삭제된 사용자 정보
+ */
+export async function deleteById(id) {
+  return await User.findByIdAndDelete(id)
+    .select("_id userid name email createdAt updatedAt");
 }

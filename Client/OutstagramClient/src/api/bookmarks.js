@@ -30,10 +30,10 @@ export async function changeBookmarkedState({ postId, isBookmarkedCurrent, setBo
       ]
     }
 
-    console.log(`changeBookmarkedState({ postId: ${postId}, isBookmarkedCurrent: ${isBookmarkedCurrent} }) end`, commentData)
+    console.log(`changeBookmarkedState({ postId: ${postId}, isBookmarkedCurrent: ${isBookmarkedCurrent} }) end`)
 
     // 상태 바꿔주기
-    setBookmarked(!isBookmarkedCurrent)
+    setBookmarked(prev => !prev)
 
   } catch (error) {
     console.log(`changeBookmarkedState({ postId: ${postId}, isBookmarkedCurrent: ${isBookmarkedCurrent} }) error`, error)

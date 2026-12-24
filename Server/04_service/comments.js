@@ -15,7 +15,7 @@ export async function getAll(postId,loginUserId){
         createdAt: comment.createdAt,
     }))}
 }
-export async function createCommetBypostId(postId,user_id,userid,content){
+export async function createCommetBypostId({ postId,user_id,userid,content }){
     const comment=await addComment(postId,user_id,userid,content)
 
     return {

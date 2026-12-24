@@ -9,6 +9,9 @@ import {ApiError} from "../102_utils/api/ApiError.js";
 import logger from "../102_utils/log.js";
 
 export async function createPost({ userId, title, content, imageUrls}) {
+  logger("/04_service/posts.js createPost",
+    `userId: ${userId}`
+  )
   // id (ObjectId)를 통해 사용자 userid 뽑기
   if (!mongoose.isValidObjectId(userId)) {
     throw new ApiError(400, "토큰 형식이 올바르지 않습니다.")
@@ -39,7 +42,15 @@ export async function getPosts({ page, size , keyword , sort }) {
     hasNext: page < Math.ceil(totalPosts/size)
   }
 
-  return { posts, pagination }
+  return { 
+    posts: posts.map(({ _id, title, authorUserid, viewCount, createdAt }) => ({
+      postId: _id,
+      title: title,
+      authorUserid,
+      viewCount: viewCount,
+      createdAt: createdAt,
+    }))
+    , pagination }
 }
 
 /**
@@ -142,4 +153,28 @@ export async function removeByPostId({ postId, userId }){
  */
 export async function increasePostView({ postId, count=1 }) {
   await postRepository.increasePostView({ postId, count })
+}
+
+/**
+ * users._id 를 주면 해당 사용자가 북마크 한 posts 데이터를 주는 함수
+ */
+export async function getBookmarkedPostsByUserId({ userId }) {
+  const bookmarks = await bookmarkRepository.getBookmarkedPostsByUserId({ userId })
+
+  const posts = bookmarks
+      .filter((b) => b.postId)
+      .map((b) => ({
+        postId: b.postId._id,
+        title: b.postId.title,
+        authorUserId: b.postId.authorUserId,
+        viewCount: b.postId.viewCount,
+        createdAt: b.postId.createdAt,
+        bookmarkedAt: b.createdAt
+      }))
+
+  logger("04_service/posts.js getBookmarkedPostsByUserId",
+    `posts: ${JSON.stringify(posts)}`
+  )
+  
+  return posts
 }

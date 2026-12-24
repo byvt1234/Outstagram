@@ -77,7 +77,11 @@ export async function getPosts(req, res) {
     // 그대로 반환 가능한 응답 데이터 뽑아주기
     const { posts, pagination }
             = await postService.getPosts({ page, size , keyword , sort })
-
+//             postId
+// title
+// authorLoginId
+// viewCount
+// createdAt
     res.status(200).json({
         success: true,
         data: {
@@ -109,7 +113,7 @@ export async function getPost(req, res) {
 
     // 조회수 올려주기 [실패해도 그대로 반환해주기]
     try {
-        await postService.increasePostView({ postId })
+        await postService.increasePostView({ postId: post._id })
     } catch (error) {
         logger("/03_controller/posts.js getPost",
          `error: ${JSON.stringify(error)}`, "ERROR")

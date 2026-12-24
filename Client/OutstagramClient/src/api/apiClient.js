@@ -6,6 +6,10 @@ export default async function apiFetch({ path, options = {}}) {
   const token = localStorage.getItem("token")
 
   const headers = {
+    ...(options.body instanceof FormData
+      ? {}
+      : { "Content-Type": "applicaion/json" }
+    ),
     ...(options.headers || {})
   }
 

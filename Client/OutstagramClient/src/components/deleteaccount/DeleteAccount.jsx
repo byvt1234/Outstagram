@@ -1,9 +1,13 @@
-function DeleteAccount({
+import { useState } from "react";
+
+function DeleteAccountModel({
     isOpen,
     isDeleting,
     onConfirm,
     onCancel,
 }) {
+  const [passwordInput, setPasswordInput] = useState("")
+
     if (!isOpen) {
         return null;
     }
@@ -19,10 +23,18 @@ function DeleteAccount({
             >
                 <h2 id="delete-modal-title">회원 탈퇴</h2>
 
+                
                 <p>정말 회원 탈퇴하시겠습니까?</p>
                 <p className="delete-warning">
                     탈퇴한 회원정보는 복구할 수 없습니다.
                 </p>
+
+                <input 
+                  value={passwordInput}
+                  onChange={e => setPasswordInput(e.target.value)}
+                  placeholder="비밀번호를 입력해주세요"
+                  type="password"
+                  />
 
                 <div className="modal-button-group">
                     <button
@@ -37,7 +49,10 @@ function DeleteAccount({
                     <button
                         type="button"
                         className="modal-confirm-button"
-                        onClick={onConfirm}
+                        onClick={async () => {
+                          await onConfirm(passwordInput)
+                          setPasswordInput("")
+                        }}
                         disabled={isDeleting}
                     >
                         {isDeleting ? "탈퇴 처리 중..." : "확인"}
@@ -48,4 +63,4 @@ function DeleteAccount({
     );
 }
 
-export default DeleteAccount;
+export default DeleteAccountModel;

@@ -38,13 +38,14 @@ export async function fetchPost({ postId, navigate }) {
 
 
 // 게시물 생성 API
-export async function createPostApi(FormData) {
+export async function createPostApi(formData) {
+
   return await apiFetch({
     path:"/posts",
     options: {
       method: "POST",
-      body: FormData
-    }
+      body: formData
+    },
   })
 }
 

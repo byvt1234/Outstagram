@@ -1,9 +1,12 @@
 import { useState } from "react"
 import styles from "./SignupForm.module.css"
+import { useNavigate } from "react-router"
 
 const API_BASE_URL = "http://localhost:8080/api"
 
 export default function SignupForm() {
+
+    const navigator = useNavigate()
 
     const [signupData, setSignupData] = useState({
         userId: "",
@@ -229,6 +232,7 @@ export default function SignupForm() {
             }
 
             alert(data.message || "회원가입이 완료되었습니다.")
+            navigator("/")
         } catch (error) {
             console.error(error)
             alert("회원가입 처리 중 오류가 발생했습니다.")

@@ -24,11 +24,14 @@ export const isAuth = async (req, res, next) => {
   
   // 헤더에서 Authorization value 꺼내기
   const authHeader = req.get("Authorization")
-  console.log(authHeader)
+
+  logger("/02_middleware/auth.js isAuth",
+    `authHeader: ${authHeader.substring(0, 20)}...`
+  )
 
   // Bearer으로 시작하는지 확인하기
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    logger("02_middleware/auth.js isAuth", 
+    logger("/02_middleware/auth.js isAuth", 
       `authHeader not exists or not Bearer Token`
     )
     return res.status(401).json(AUTH_ERROR)
@@ -39,7 +42,10 @@ export const isAuth = async (req, res, next) => {
   jwt.verify(token, config.jwt.secretKey, async (error, decoded) => {
     // jwt 토큰으로 잘 해석이 되면 id, userid 뽑아서 
     if (error) {
-        console.log("토큰에러")
+     
+    logger("02_middleware/auth.js isAuth", 
+      `Jwt Verify Error: ${error.message}`
+    )
         return res.status(401).json(AUTH_ERROR)
     }
     // console.log(decoded)
@@ -48,11 +54,14 @@ export const isAuth = async (req, res, next) => {
     }
     const user = await userRepository.findById(decoded.id)
     if(!user) {
-        console.log("해당 아이디 없음")
+        logger("02_middleware/auth.js isAuth", 
+          `user not exists`
+        )
         return res.status(401).json(AUTH_ERROR)
     }
-    console.log("user._id: ", user._id)
-    console.log("user.userid: ", user.userid)
+    logger("02_middleware/auth.js isAuth", 
+      `user._id: ${user._id} user.userid: ${user.userid}`
+    )
     req.id = user._id
     req.token = token
 

@@ -50,10 +50,11 @@ export async function postComment({ postId, comment }) {
         path: `/posts/${postId}/comments`, 
         options: { 
           method: "POST",
-          body: {
+          body: JSON.stringify({
             content: String(comment)
-          }
-        } })
+          })
+        } 
+      })
 
     if(!response.ok) {
       if(response.status === 404) {
@@ -85,7 +86,7 @@ export async function postComment({ postId, comment }) {
 
 export async function deleteComment({ commentId }) {
   try {
-    console.log(`deleteComment({ postId: ${postId}, comments: ${comment} }) start`)
+    console.log(`deleteComment({ commentId: ${commentId} }) start`)
     
     const response = await apiFetch({ path: `/comments/${commentId}`, options: { method: "DELETE"} })
 

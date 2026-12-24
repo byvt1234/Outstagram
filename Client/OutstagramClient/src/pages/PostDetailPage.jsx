@@ -6,6 +6,7 @@ import { fetchComments, postComment, deleteComment } from "../api/comments"
 import { changeBookmarkedState } from "../api/bookmarks"
 import Bookmark from "../components/Bookmark"
 import config from "../utils/config"
+import apiFetch from "../api/apiClient"
 
 
 // [2026-07-23 09:00:40]
@@ -101,13 +102,27 @@ export default function PostDetailPage() {
     setIsEditing(false)
   }
 
+  async function deletePost() {
+    const response = await apiFetch({ path: `/posts/${postId}`, options: {
+      method: "DELETE"
+    }})
+
+    if(!response.ok) {
+      alert("삭제에 실패하였습니다.")
+      return 
+    }
+
+    alert("삭제 성공")
+    navigate("/")
+  }
+
   return (
     <>
       <h1>포스트 상세 페이지 및 수정</h1>
       <div id="post-container">
         {/* 상단에 사용자 아이디 및 빈 프로필 */}
         <div id="post-author-container">
-          <img src="https://media.istockphoto.com/id/1934800957/ko/%EB%B2%A1%ED%84%B0/%EB%82%A8%EC%9E%90-%EB%B9%88-%EC%95%84%EB%B0%94%ED%83%80-%EC%86%8C%EC%85%9C-%EB%84%A4%ED%8A%B8%EC%9B%8C%ED%81%AC-%EC%9D%B4%EB%A0%A5%EC%84%9C-%ED%8F%AC%EB%9F%BC-%EB%B0%8F-%EB%8D%B0%EC%9D%B4%ED%8A%B8-%EC%82%AC%EC%9D%B4%ED%8A%B8%EC%97%90-%EB%8C%80-%ED%95%9C-%EB%B2%A1%ED%84%B0-%EC%82%AC%EC%A7%84-%EC%9E%90%EB%A6%AC-%ED%91%9C%EC%8B%9C%EC%9E%90-%EC%B1%84%EC%9B%8C%EC%A7%80%EC%A7%80-%EC%95%8A%EC%9D%80-%EC%82%AC%EC%9A%A9%EC%9E%90-%ED%94%84%EB%A1%9C%ED%95%84%EC%97%90-%EB%8C%80%ED%95%9C-%EB%82%A8%EC%84%B1-%EB%B0%8F-%EC%97%AC%EC%84%B1-%EC%82%AC%EC%A7%84-%EC%97%86%EC%9D%8C-%EC%9D%B4.jpg?s=612x612&w=0&k=20&c=dVIc8atlvaHwOwkm_CW7qkH_KEiYPwLUkNDQS5ECGmQ="
+          <img src={config.settings.userDefaultImageSrc}
            alt="사용자 아이콘" />
           <div id="user">
             <h3>작성자 아이디: {post?.author?.userid}</h3>
@@ -137,13 +152,22 @@ export default function PostDetailPage() {
               isOwner && // 작성자여야 버튼 만들어주기
               <div id="post-owner-selection">
                 {/* 수정하기 -> 아래 id="content-space" 공간 수정 포멧으로 바꿔주기*/}
-                <button onClick={() => setIsEditing(prev => !prev)}>수정하기</button>
+                
+                {
+                  isEditing
+                  ? <button onClick={() => {
+                    setIsEditing(prev => !prev)
+                  }}>수정 취소하기</button>
+                  : <button onClick={() => setIsEditing(prev => !prev)}>수정하기</button>
+                }
                 {/* 삭제하기 -> 삭제 요청 보내기 */}
-                <button>삭제하기</button>
+                <button onClick={async () => {
+                  await deletePost()
+                }}>삭제하기</button>
               </div>
 
             }
-            <h4>isOwner: {String(isOwner)}</h4>
+            {/* <h4>isOwner: {String(isOwner)}</h4> */}
             {
               isEditing
               ? (
@@ -151,7 +175,7 @@ export default function PostDetailPage() {
                   <input placeholder="제목" value={titleInput} onChange={(e) => setTitleInput(e.target.value)} /><br />
                   <textarea placeholder="내용" value={contentInput} onChange={(e) => setContentInput(e.target.value)} />
                   <div>
-                    {JSON.stringify(existingImageUrls)}
+                    {/* {JSON.stringify(existingImageUrls)} */}
                   </div>
                   <div>
                     {
