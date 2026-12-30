@@ -11,6 +11,11 @@ function required(key, defaultValue = undefined) {
 }
 
 export const config = {
+    loginLimit: {
+        windowMs: Number(required("LOGIN_LIMIT_WINDOW_MS", 15 * 60 * 1000)),
+        attempts: Number(required("LOGIN_LIMIT_ATTEMPTS", 5)),
+        ipAttempts: Number(required("LOGIN_LIMIT_IP_ATTEMPTS", 30)),
+    },
     jwt: {
         secretKey: required("JWT_SECRET"),
         expiresInSec: parseInt(required("JWT_EXPIRES_SEC"))

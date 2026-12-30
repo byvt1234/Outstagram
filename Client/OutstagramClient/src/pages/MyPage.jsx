@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import DeleteAccountModel from "../components/deleteaccount/DeleteAccount";
 import config from "../utils/config";
+import useSessionToken from "../utils/useSessionToken";
+import { clearSession } from "../utils/authSession";
 
 const API_URL = config.api.baseUrl + "/users"
 
@@ -21,7 +23,7 @@ function MyPage() {
     const [errorMessage, setErrorMessage] = useState("");
 
     // 저장된 JWT 가져오기
-    const token = localStorage.getItem("token");
+    const token = useSessionToken();
 
     /**
      * 내 회원정보 조회
@@ -130,8 +132,7 @@ function MyPage() {
             }
 
             // 탈퇴 후 JWT 제거
-            localStorage.removeItem("token");
-            localStorage.removeItem("userid");
+            clearSession();
 
             navigate("/", {
                 replace: true,

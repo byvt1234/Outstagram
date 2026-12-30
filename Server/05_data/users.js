@@ -107,7 +107,7 @@ export async function findByUserid(userid) {
  * updatedAt: Date
  */
 export async function findByUserIdIncludePassword(userid) {
-  return await User.findOne({ userid }).select("_id userid passwordHash name email createdAt updatedAt")
+  return await User.findOne({ userid }).select("_id userid passwordHash tokenVersion name email createdAt updatedAt")
 }
 
 /**
@@ -124,7 +124,7 @@ export async function findByUserIdIncludePassword(userid) {
  * updatedAt: Date
  */
 export async function findById(id) {
-  return await User.findById(id).select("_id userid name email createdAt updatedAt")
+  return await User.findById(id).select("_id userid tokenVersion name email createdAt updatedAt")
 }
 
 

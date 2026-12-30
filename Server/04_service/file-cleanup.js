@@ -1,6 +1,6 @@
 import FileCleanup from "../103_models/file-cleanup.js"
 import Post from "../103_models/post.js"
-import { imageFilename, removeUpload } from "../102_utils/upload-files.js"
+import { imageFilename, removeUpload, removePendingUpload } from "../102_utils/upload-files.js"
 
 export async function queueImageCleanup(urls, session) {
   const filenames = [...new Set(urls.map(imageFilename).filter(Boolean))]
@@ -15,6 +15,7 @@ export async function drainImageCleanup() {
     const jobs = await FileCleanup.find({ readyAt: { $lte: new Date() } }).sort({ updatedAt: 1 }).limit(100)
     for (const job of jobs) {
       try {
+        await removePendingUpload(job.filename)
         // 같은 파일을 참조하는 게시글이 남아 있다면 파일을 보존한다.
         if (!await Post.exists({ imageUrls: `/uploads/posts/${job.filename}` })) await removeUpload(job.filename)
         await FileCleanup.deleteOne({ _id: job._id })
@@ -31,6 +32,7 @@ export async function discardRequestUploads(req) {
   if (req.uploadsCommitted) return
   for (const file of req.files || []) {
     try {
+      await removePendingUpload(file.filename)
       // 커밋 응답이 끊긴 경우에도 DB가 참조 중인 이미지는 지우지 않는다.
       if (await Post.exists({ imageUrls: `/uploads/posts/${file.filename}` })) continue
       await removeUpload(file.filename)

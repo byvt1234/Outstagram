@@ -1,15 +1,17 @@
 import assert from "node:assert/strict"
 import { test, mock } from "node:test"
-import { mkdtemp, readdir, access, rm, mkdir, rmdir, writeFile } from "node:fs/promises"
+import { mkdtemp, readdir, access, rm, mkdir, rmdir, writeFile, readFile, utimes } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { randomUUID } from "node:crypto"
 
 if (!process.env.TEST_MONGODB_URI) throw new Error("별도 테스트 MongoDB의 TEST_MONGODB_URI가 필요합니다.")
 const root = await mkdtemp(path.join(tmpdir(), "outstagram-test-"))
+const listUploads = async () => (await readdir(root)).filter(name => !name.startsWith("."))
 Object.assign(process.env, {
   JWT_SECRET: "outstagram-integration-only", JWT_EXPIRES_SEC: "3600", BCRYPT_SALT_ROUNDS: "4",
   DB_HOST: process.env.TEST_MONGODB_URI, MULTER_UPLOAD_DIR: root,
+  LOGIN_LIMIT_WINDOW_MS: "500", LOGIN_LIMIT_ATTEMPTS: "2", LOGIN_LIMIT_IP_ATTEMPTS: "6",
 })
 const { default: mongoose } = await import("mongoose")
 const { createApp } = await import("../create-app.js")
@@ -20,15 +22,19 @@ const { default: Bookmark } = await import("../103_models/bookmark.js")
 const { default: FileCleanup } = await import("../103_models/file-cleanup.js")
 const { drainImageCleanup, stageUpload } = await import("../04_service/file-cleanup.js")
 const { imageFilename, removeUpload } = await import("../102_utils/upload-files.js")
+const { default: sharp } = await import("sharp")
+const { collectOrphanUploads } = await import("../04_service/orphan-uploads.js")
+const { createUUIDFileName } = await import("../102_utils/crypto.js")
 
 test("실제 MongoDB: CRUD·이미지 정리·회원탈퇴·트랜잭션 롤백", async t => {
-  const dbName = `outstagram_test_${randomUUID().replaceAll("-", "")}`
+  const dbName = `outstagram_test_${randomUUID().replaceAll("-", "").slice(0, 16)}`
   let server
   t.after(async () => {
     mock.restoreAll()
     if (server) await new Promise(resolve => { server.closeAllConnections(); server.close(resolve) })
-    if (mongoose.connection.readyState === 1 && mongoose.connection.name === dbName && dbName.startsWith("outstagram_test_")) await mongoose.connection.dropDatabase()
-    await mongoose.disconnect()
+    try {
+      if (mongoose.connection.readyState === 1 && mongoose.connection.name === dbName && dbName.startsWith("outstagram_test_")) await mongoose.connection.dropDatabase()
+    } finally { await mongoose.disconnect() }
     assert.equal(path.dirname(root), tmpdir())
     assert.ok(path.basename(root).startsWith("outstagram-test-"))
     await rm(root, { recursive: true, force: true })
@@ -54,7 +60,7 @@ test("실제 MongoDB: CRUD·이미지 정리·회원탈퇴·트랜잭션 롤백"
   }
   const a = await signup("reviewa"), b = await signup("reviewb")
   const uidA = (await User.findOne({ userid: "reviewa" }))._id, uidB = (await User.findOne({ userid: "reviewb" }))._id
-  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=", "base64")
+  const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: "#aabbcc" } }).png().toBuffer()
   function form(title = "통합 검증", image = true) {
     const data = new FormData()
     data.set("title", title); data.set("content", "실제 MongoDB 통합 확인")
@@ -71,36 +77,37 @@ test("실제 MongoDB: CRUD·이미지 정리·회원탈퇴·트랜잭션 롤백"
     assert.equal((await call("/auth/me", { token: a })).status, 200)
     assert.equal((await call("/users/me", { token: a, method: "PATCH", body: { name: "수정 사용자" } })).status, 200)
     assert.equal((await call("/posts", { token: a, method: "POST", body: form(" ") })).status, 400)
-    assert.deepEqual(await readdir(root), [])
+    assert.deepEqual(await listUploads(), [])
     postA = await create(a, "작성자 A [테스트]")
     postB = await create(b, "작성자 B")
     const uploaded = imageFilename((await Post.findById(postA)).imageUrls[0])
     const imageResponse = await fetch(`${base.slice(0, -4)}/uploads/posts/${encodeURIComponent(uploaded)}`)
     assert.equal(imageResponse.status, 200)
-    assert.match(imageResponse.headers.get("content-type"), /image\/png/)
-    assert.deepEqual(Buffer.from(await imageResponse.arrayBuffer()), png)
+    assert.match(imageResponse.headers.get("content-type"), /image\/webp/)
+    assert.equal(imageResponse.headers.get("x-content-type-options"), "nosniff")
+    assert.equal((await sharp(Buffer.from(await imageResponse.arrayBuffer())).metadata()).format, "webp")
     const result = await call("/posts?keyword=%5B%ED%85%8C%EC%8A%A4%ED%8A%B8%5D", { token: a })
     assert.equal(result.data.data.posts.length, 1)
     assert.equal(result.data.data.posts[0].postId, postA)
   })
   await t.test("권한 없는 수정 업로드 정리·이미지 교체", async () => {
-    const before = await readdir(root)
+    const before = await listUploads()
     const invalid = form("권한 없음", false)
     invalid.set("newImages", new Blob([png], { type: "image/png" }), "new.png")
     assert.equal((await call(`/posts/${postA}`, { token: b, method: "PATCH", body: invalid })).status, 403)
-    assert.deepEqual(await readdir(root), before)
+    assert.deepEqual(await listUploads(), before)
     const old = (await Post.findById(postA)).imageUrls[0]
     const update = form("제목 수정", false)
     update.set("existingImageUrls", "[]")
     update.set("newImages", new Blob([png], { type: "image/png" }), "new.png")
     assert.equal((await call(`/posts/${postA}`, { token: a, method: "PATCH", body: update })).status, 200)
     await assert.rejects(access(path.join(root, imageFilename(old))))
-    assert.equal((await readdir(root)).length, 2)
+    assert.equal((await listUploads()).length, 2)
     assert.equal(await FileCleanup.countDocuments(), 0)
   })
   await t.test("이미지 수정 실패 시 기존 DB·파일 보존 및 새 업로드 정리", async () => {
     const before = await Post.findById(postA).lean()
-    const files = await readdir(root)
+    const files = await listUploads()
     const update = form("저장 실패", false)
     update.set("existingImageUrls", "[]")
     update.set("newImages", new Blob([png], { type: "image/png" }), "new.png")
@@ -110,7 +117,7 @@ test("실제 MongoDB: CRUD·이미지 정리·회원탈퇴·트랜잭션 롤백"
     assert.equal(response.status, 500)
     assert.equal((await Post.findById(postA)).title, before.title)
     assert.deepEqual((await Post.findById(postA)).imageUrls, before.imageUrls)
-    assert.deepEqual(await readdir(root), files)
+    assert.deepEqual(await listUploads(), files)
     assert.equal(await FileCleanup.countDocuments(), 0)
   })
   await t.test("파일 삭제 실패 재시도·경로 제한·참조 파일 보존", async () => {
@@ -152,13 +159,13 @@ test("실제 MongoDB: CRUD·이미지 정리·회원탈퇴·트랜잭션 롤백"
   await t.test("탈퇴 실패 시 DB·파일 보존 및 트랜잭션 롤백", async () => {
     assert.equal((await call("/users/me", { token: a, method: "DELETE", body: { password: "wrong" } })).status, 400)
     const counts = await Promise.all([User.countDocuments(), Post.countDocuments(), Comment.countDocuments(), Bookmark.countDocuments()])
-    const files = await readdir(root)
+    const files = await listUploads()
     const fail = mock.method(FileCleanup, "insertMany", async () => { throw new Error("rollback test") })
     const response = await call("/users/me", { token: a, method: "DELETE", body: { password } })
     fail.mock.restore()
     assert.equal(response.status, 500)
     assert.deepEqual(await Promise.all([User.countDocuments(), Post.countDocuments(), Comment.countDocuments(), Bookmark.countDocuments()]), counts)
-    assert.deepEqual(await readdir(root), files)
+    assert.deepEqual(await listUploads(), files)
   })
   await t.test("탈퇴 후 연관 데이터·이미지 제거 및 타인 데이터 보존", async () => {
     assert.equal((await call("/users/me", { token: a, method: "DELETE", body: { password } })).status, 200)
@@ -170,7 +177,7 @@ test("실제 MongoDB: CRUD·이미지 정리·회원탈퇴·트랜잭션 롤백"
     assert.equal(await Post.countDocuments({ _id: postB }), 1)
     assert.equal(await Comment.countDocuments({ postId: postB }), 1)
     assert.equal(await Bookmark.countDocuments({ postId: postB }), 1)
-    assert.equal((await readdir(root)).length, 1)
+    assert.equal((await listUploads()).length, 1)
     assert.equal((await call("/auth/me", { token: a })).status, 401)
   })
   await t.test("탈퇴와 생성 요청이 겹쳐도 고아 데이터가 남지 않음", async () => {
@@ -195,6 +202,57 @@ test("실제 MongoDB: CRUD·이미지 정리·회원탈퇴·트랜잭션 롤백"
     assert.equal(await Comment.countDocuments(), 0)
     assert.equal(await Bookmark.countDocuments(), 0)
     assert.equal(await Post.countDocuments(), 0)
-    assert.deepEqual(await readdir(root), [])
+    assert.deepEqual(await listUploads(), [])
+  })
+  await t.test("위장·손상·SVG 이미지 거부와 임시 파일 정리", async () => {
+    for (const [bytes, type] of [[Buffer.from("<svg onload='alert(1)'/>"), "image/png"], [png.subarray(0, 20), "image/png"], [png, "image/jpeg"], [Buffer.from("<svg/>"), "image/svg+xml"]]) {
+      const body = form("가짜 이미지", false)
+      body.set("images", new Blob([bytes], { type }), "fake.png")
+      assert.equal((await call("/posts", { token: b, method: "POST", body })).status, 400)
+      assert.deepEqual(await listUploads(), [])
+      assert.deepEqual(await readdir(path.join(root, ".incoming")), [])
+    }
+    assert.equal(await FileCleanup.countDocuments(), 0)
+  })
+  await t.test("가입 토큰과 서버 로그아웃·재로그인", async () => {
+    const signupResult = await call("/auth/signup", { method: "POST", body: { userid: "reviewauth", password, name: "인증 검증", nickName: "auth", email: "reviewauth@example.com" } })
+    const original = signupResult.data.token
+    assert.equal(typeof original, "string")
+    assert.equal((await call("/auth/me", { token: original })).status, 200)
+    const second = (await call("/auth/login", { method: "POST", body: { userid: "reviewauth", password } })).data.token
+    assert.equal((await call("/auth/logout", { token: original, method: "POST" })).status, 204)
+    assert.equal((await call("/auth/me", { token: original })).status, 401)
+    assert.equal((await call("/auth/me", { token: second })).status, 401)
+    const fresh = await call("/auth/login", { method: "POST", body: { userid: "reviewauth", password } })
+    assert.equal(fresh.status, 200)
+    assert.equal((await call("/auth/me", { token: fresh.data.token })).status, 200)
+  })
+  await t.test("반복 로그인 실패 제한과 시간 경과 후 복구", async () => {
+    for (let i = 0; i < 2; i++) assert.equal((await call("/auth/login", { method: "POST", body: { userid: "reviewauth", password: "wrong" } })).status, 401)
+    const limited = await fetch(`${base}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userid: "reviewauth", password }) })
+    assert.equal(limited.status, 429)
+    assert.ok(Number(limited.headers.get("retry-after")) > 0)
+    await new Promise(resolve => setTimeout(resolve, 550))
+    assert.equal((await call("/auth/login", { method: "POST", body: { userid: "reviewauth", password } })).status, 200)
+  })
+  await t.test("기존 고아 파일 조회·백업 후 정리와 보존 대상 구분", async () => {
+    const orphan = createUUIDFileName({ originalName: "old.png", userId: uidB })
+    const recent = createUUIDFileName({ originalName: "recent.png", userId: uidB })
+    const referenced = createUUIDFileName({ originalName: "keep.png", userId: uidB })
+    const reserved = createUUIDFileName({ originalName: "reserved.png", userId: uidB })
+    for (const name of [orphan, recent, referenced, reserved, "notes.txt"]) await writeFile(path.join(root, name), png)
+    const now = Date.now() + 2 * 24 * 60 * 60 * 1000
+    await utimes(path.join(root, recent), new Date(now), new Date(now))
+    await Post.create({ authorId: uidB, authorUserid: "reviewb", title: "보존 게시글", content: "보존", imageUrls: [`/uploads/posts/${referenced}`] })
+    await stageUpload(reserved)
+    const preview = await collectOrphanUploads({ now })
+    assert.deepEqual(preview.candidates, [orphan])
+    await access(path.join(root, orphan))
+    const applied = await collectOrphanUploads({ apply: true, now })
+    assert.deepEqual(applied.queued, [orphan])
+    await assert.rejects(access(path.join(root, orphan)))
+    assert.deepEqual(await readFile(path.join(applied.backupDir, orphan)), png)
+    for (const name of [recent, referenced, reserved, "notes.txt"]) await access(path.join(root, name))
+    assert.deepEqual((JSON.parse(await readFile(path.join(applied.backupDir, "manifest.json")))).files, [orphan])
   })
 })

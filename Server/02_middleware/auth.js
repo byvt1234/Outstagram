@@ -20,7 +20,7 @@ export const isAuth = async (req, res, next) => {
   }
   try {
     const user = await userRepository.findById(decoded.id)
-    if (!user) return res.status(401).json(AUTH_ERROR)
+    if (!user || (decoded.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) return res.status(401).json(AUTH_ERROR)
     req.id = user._id
     req.token = token
     return next()

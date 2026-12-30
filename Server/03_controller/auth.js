@@ -1,11 +1,10 @@
-import express from "express"
 import * as userRepository from "../05_data/users.js"
 import * as bcrypt from "bcrypt"
 import { config } from "../config.js"
 import jwt from "jsonwebtoken"
 import {ApiError} from "../102_utils/api/ApiError.js";
 import mongoose from "mongoose";
-import * as userDuplicated from "./users.js"
+import User from "../103_models/user.js"
 
 // 회원가입
 export async function signup(req, res) {
@@ -83,7 +82,7 @@ export async function signup(req, res) {
         })
 
         // 8. JWT 생성
-        const token = createJwtToken(createdUser._id)
+        const token = createJwtToken(createdUser._id, createdUser.tokenVersion)
 
         // 9. 클라이언트에 전달할 사용자 정보 구성
         // passwordHash는 포함하지 않음
@@ -140,7 +139,7 @@ export async function login(req, res) {
     }
 
     // user._id만 넣어주기
-    const token = await createJwtToken(user._id)
+    const token = createJwtToken(user._id, user.tokenVersion)
 
     res.status(200).json({
         token,
@@ -171,20 +170,15 @@ export async function me(req, res) {
     })
 }
 
-// 로그아웃 (구현안함)
+// tokenVersion 증가로 현재 사용자의 기존 로그인 토큰을 모두 무효화한다.
 export async function logout(req, res) {
-    try {
-
-        res.status(200).json({ message: "로그아웃" })
-    } catch (error) {
-        console.error(error)
-        res.status(500).json({message: "서버 에러 발생"})
-    }
+    await User.updateOne({ _id: req.id }, { $inc: { tokenVersion: 1 } }, { timestamps: false })
+    res.status(204).send()
 }
 
 // JWT 토큰 생성
-async function createJwtToken(id) {
-    return jwt.sign({ id }, config.jwt.secretKey, {
+function createJwtToken(id, tokenVersion = 0) {
+    return jwt.sign({ id, tokenVersion }, config.jwt.secretKey, {
         expiresIn: config.jwt.expiresInSec
     })
 }

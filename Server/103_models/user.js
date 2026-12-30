@@ -13,6 +13,7 @@ import mongoose, { mongo } from "mongoose";
  */
 const userSchema = new mongoose.Schema(
   {
+    tokenVersion: { type: Number, default: 0, min: 0 },
     userid: {
       type: String,
       required: true,

@@ -2,10 +2,12 @@ import { useEffect, useState } from "react"
 import { Navigate, Outlet, useLocation } from "react-router"
 import constRole from "./role"
 import apiFetch from "../api/apiClient"
+import useSessionToken from "../utils/useSessionToken"
+import { clearSession } from "../utils/authSession"
 
 export default function Auth({ role, children }) {
   const { pathname } = useLocation()
-  const token = localStorage.getItem("token")
+  const token = useSessionToken()
   const [result, setResult] = useState(null)
 
   useEffect(() => {
@@ -15,8 +17,7 @@ export default function Auth({ role, children }) {
       .then(response => {
         if (controller.signal.aborted) return
         if (response.status === 401) {
-          localStorage.removeItem("token")
-          localStorage.removeItem("userid")
+          clearSession()
         }
         setResult({ pathname, token, loggedIn: response.ok, unavailable: !response.ok && response.status !== 401 })
       })

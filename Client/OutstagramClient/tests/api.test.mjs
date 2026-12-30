@@ -11,7 +11,35 @@ const { default: apiFetch, readApiResponse } = await import("../src/api/apiClien
 const { postComment, deleteComment } = await import("../src/api/comments.js")
 const { changeBookmarkedState } = await import("../src/api/bookmarks.js")
 const { updatePost } = await import("../src/api/post.js")
+const { default: handleLogout } = await import("../src/utils/logout.js")
+const { saveSession, clearSession, subscribeSession, getSessionToken } = await import("../src/utils/authSession.js")
 afterEach(() => { mock.restoreAll(); storage.clear() })
+
+test("로그인·로그아웃의 인증 상태 변경을 구독자에게 전달", () => {
+  const tokens = []
+  const unsubscribe = subscribeSession(() => tokens.push(getSessionToken()))
+  saveSession({ token: "first", userid: "tester" })
+  saveSession({ token: "second", userid: "tester" })
+  clearSession()
+  unsubscribe()
+  saveSession({ token: "ignored" })
+  assert.deepEqual(tokens, ["first", "second", null])
+  assert.equal(storage.has("userid"), false)
+})
+
+test("로그아웃은 서버 응답 후 저장 토큰 제거, 서버 장애 시 유지", async () => {
+  storage.set("token", "old-token")
+  let destination
+  const fetch = mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ message: "서버 장애" }), { status: 500 }))
+  await assert.rejects(handleLogout({ navigate: to => { destination = to } }), /서버 장애/)
+  assert.equal(storage.get("token"), "old-token")
+  assert.equal(destination, undefined)
+  fetch.mock.restore()
+  mock.method(globalThis, "fetch", async () => new Response(null, { status: 204 }))
+  await handleLogout({ navigate: to => { destination = to } })
+  assert.equal(storage.has("token"), false)
+  assert.equal(destination, "/")
+})
 
 test("JSON 인증 헤더와 FormData boundary를 올바르게 처리", async () => {
   storage.set("token", "test-token")

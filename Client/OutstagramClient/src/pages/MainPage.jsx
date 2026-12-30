@@ -8,6 +8,7 @@ export default function MainPage() {
   const [keyword, setKeyword] = useState("")
   const [query, setQuery] = useState({ page: 1, size: 10, keyword: "", sort: "newest" })
   const [result, setResult] = useState(null)
+  const [logoutState, setLogoutState] = useState({ pending: false, error: "" })
   const key = JSON.stringify(query)
 
   useEffect(() => {
@@ -41,7 +42,12 @@ export default function MainPage() {
         </select>
       </form>
       <button onClick={() => navigate("/mypage")}>마이페이지</button>
-      <button onClick={() => handleLogout({ navigate })}>로그아웃</button>
+      <button disabled={logoutState.pending} onClick={async () => {
+        setLogoutState({ pending: true, error: "" })
+        try { await handleLogout({ navigate }) }
+        catch (error) { setLogoutState({ pending: false, error: error.message }) }
+      }}>{logoutState.pending ? "로그아웃 중..." : "로그아웃"}</button>
+      {logoutState.error && <p role="alert">{logoutState.error}</p>}
       {loading && <p role="status">게시글을 불러오는 중입니다.</p>}
       {!loading && result?.error && <p role="alert">{result.error}</p>}
       {data && <>

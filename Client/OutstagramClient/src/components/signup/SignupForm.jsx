@@ -2,6 +2,7 @@ import config from "../../utils/config"
 import { useState } from "react"
 import styles from "./SignupForm.module.css"
 import { useNavigate } from "react-router"
+import { saveSession } from "../../utils/authSession"
 
 const API_BASE_URL = config.api.baseUrl + ""
 
@@ -229,7 +230,7 @@ export default function SignupForm() {
             }
 
             if (data.token) {
-                localStorage.setItem("token", data.token)
+                saveSession({ token: data.token, userid: data.user?.userid || signupData.userId.trim() })
             }
 
             alert(data.message || "회원가입이 완료되었습니다.")

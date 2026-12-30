@@ -50,12 +50,12 @@ export default function PostWritePage() {
           <button type="button" aria-label={`이미지 ${index + 1} 제거`} className="remove-btn" onClick={() => setImages(previous => previous.filter((_, i) => i !== index))}>×</button>
         </div>)}
       </div>
-      <label htmlFor="file-upload">이미지 첨부 <small>(최대 3개, 파일당 5MB)</small></label>
-      <input id="file-upload" type="file" accept="image/*" multiple disabled={loading || images.length >= 3} onChange={event => {
+      <label htmlFor="file-upload">이미지 첨부 <small>(PNG·JPEG·WebP, 최대 3개, 파일당 5MB)</small></label>
+      <input id="file-upload" type="file" accept="image/png,image/jpeg,image/webp" multiple disabled={loading || images.length >= 3} onChange={event => {
         const files = Array.from(event.target.files)
         event.target.value = ""
         if (images.length + files.length > 3) { setError("이미지는 최대 3개까지 첨부할 수 있습니다."); return }
-        if (files.some(file => !file.type.startsWith("image/") || file.size > 5 * 1024 * 1024)) { setError("5MB 이하의 이미지 파일을 선택해주세요."); return }
+        if (files.some(file => !["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) { setError("5MB 이하의 PNG, JPEG, WebP 이미지를 선택해주세요."); return }
         setError("")
         setImages(previous => [...previous, ...files])
       }} />

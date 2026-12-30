@@ -92,8 +92,10 @@ export default function PostDetailPage() {
           <img src={`${config.host.origin}${url}`} alt="기존 이미지" />
           <button type="button" onClick={() => setEdit(previous => ({ ...previous, existingImageUrls: previous.existingImageUrls.filter(item => item !== url) }))}>이미지 삭제</button>
         </div>)}
-        <input aria-label="새 이미지" type="file" accept="image/*" multiple onChange={event => {
+        <label htmlFor="edit-images">새 이미지 (PNG·JPEG·WebP, 파일당 5MB)</label>
+        <input id="edit-images" aria-label="새 이미지" type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={event => {
           const files = Array.from(event.target.files)
+          if (files.some(file => !["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) { setError("5MB 이하의 PNG, JPEG, WebP 이미지를 선택해주세요."); return }
           if (edit.existingImageUrls.length + files.length > 3) { setError("이미지는 최대 3개까지 등록할 수 있습니다."); return }
           setEdit(previous => ({ ...previous, newImages: files }))
         }} />

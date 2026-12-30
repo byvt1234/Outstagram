@@ -1,6 +1,7 @@
 import config from "../utils/config"
 import { useState } from "react"
 import { useNavigate } from "react-router"
+import { saveSession } from "../utils/authSession"
 
 
 const LOGIN_API_URL = config.api.baseUrl + "/auth/login"
@@ -41,8 +42,7 @@ export default function LandingPage() {
             }
 
             // 토큰 저장, 메인 페이지 이동 
-            localStorage.setItem("token", data.token)
-            localStorage.setItem("userid", data.user.id)
+            saveSession({ token: data.token, userid: data.user.id })
             // alert("로그인 성공")
             navigate("/main", { replace: true })
         } catch (error) {

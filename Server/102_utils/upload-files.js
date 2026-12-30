@@ -3,6 +3,7 @@ import { unlink } from "node:fs/promises"
 import { config } from "../config.js"
 
 export const uploadRoot = () => path.resolve(config.host.multerUploadDir)
+export const pendingUploadRoot = () => path.join(uploadRoot(), ".incoming")
 
 export function imageFilename(url) {
   if (typeof url !== "string" || !url.startsWith("/uploads/posts/")) return null
@@ -18,4 +19,8 @@ export async function removeUpload(filename, root = uploadRoot()) {
   if (path.dirname(target) !== path.resolve(root)) throw new Error("Invalid upload path")
   try { await unlink(target) }
   catch (error) { if (error.code !== "ENOENT") throw error }
+}
+
+export async function removePendingUpload(filename) {
+  await removeUpload(filename, pendingUploadRoot())
 }
