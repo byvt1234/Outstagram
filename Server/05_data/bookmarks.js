@@ -1,3 +1,4 @@
+import logger from "../102_utils/log.js";
 import Bookmark from "../103_models/bookmark.js";
 
 
@@ -26,8 +27,8 @@ export async function getMyBookmarks({ userId }) {
 
 
 // 북마크 생성
-export async function createBookmark({ userId, postId }) {
-    return await Bookmark.create({ userId, postId })
+export async function createBookmark({ userId, postId, session }) {
+    return (await Bookmark.create([{ userId, postId }], { session }))[0]
 }
 
 // 북마트 삭제

@@ -105,7 +105,7 @@ export async function getAll({ page=1, size=10 , keyword="" , sort="newest" }) {
 
   return await Post.find({
         title: {
-          $regex: keyword,
+          $regex: keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
           $options: "i",
         }
       }).sort(condition)
@@ -142,7 +142,7 @@ export async function remove(id) {
 export async function getTotalPostsCount(keyword="") {
   return await Post.countDocuments({
     title: {
-      $regex: keyword,
+      $regex: keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
       $options: "i",
     }
   })

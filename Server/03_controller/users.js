@@ -92,11 +92,13 @@ export async function updateMyProfile(req, res) {
         )
 
         if (name !== undefined) {
-            updateData.name = name
+            if (typeof name !== "string" || !name.trim()) throw new ApiError(400, "이름을 입력해주세요.")
+            updateData.name = name.trim()
         }
 
         if (email !== undefined) {
-            updateData.email = email
+            if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) throw new ApiError(400, "이메일 형식을 확인해주세요.")
+            updateData.email = email.trim()
         }
 
         logger("/03_controller/users.js updateMyProfile",
@@ -125,7 +127,7 @@ export async function updateMyProfile(req, res) {
             user: updatedUser
         })
     } catch (error) {
-        console.error("회원정보 수정 오류: ", error)
+        throw error
     }
 }
 
@@ -141,7 +143,7 @@ export async function deleteMyAccount(req, res) {
           throw new ApiError(400, "비밀번호가 일치하지 않습니다.")
         }
 
-        const deletedUser = await userRepository.deleteById(userid)
+        const deletedUser = await userService.deleteAccount(userid)
 
         if (!deletedUser) {
             return res.status(404).json({
@@ -179,7 +181,7 @@ export async function getMyPosts(req, res) {
         )
 
         res.status(200).json({
-            sccess: true,
+            success: true,
             message: "게시물 불러오기 완료",
             data: {
               posts: data.map(({_id, title, viewCount, createdAt}) => ({
@@ -230,7 +232,7 @@ export async function getMyBookmarks(req, res) {
     logger("/03_controller/users.js getMyBookmarks",
       `error: ${error.message}`
     )
-    throw new ApiError(500, error.message, {})
+    throw error
   } 
 }
 

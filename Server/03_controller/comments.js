@@ -21,6 +21,7 @@ export async function createComment(req, res) {
 
     
     const user = await userRepository.findById(user_id)
+    if (!user) throw new ApiError(401, "로그인이 필요합니다.")
     logger("/03_controller/comments.js createComment",
       `user: ${user.userid} content: ${content}`
     )
@@ -41,7 +42,7 @@ export async function deleteComment(req,res) {
     const commentId= req.params.commentId
     const user_Id = req.id
     await commentService.deleteByComment(commentId, user_Id);
-    res.status(204).send("204 No Content")
+    res.status(204).send()
 }
 
 // 댓글 업데이트 기능은 존재하지 않음

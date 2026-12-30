@@ -7,6 +7,9 @@ import * as bookmarkRepository from "../05_data/bookmarks.js"
 import mongoose from "mongoose";
 import {ApiError} from "../102_utils/api/ApiError.js";
 import logger from "../102_utils/log.js";
+import Post from "../103_models/post.js"
+import { queueImageCleanup, drainImageCleanup } from "./file-cleanup.js"
+import { withActiveUser } from "./write-transaction.js"
 
 export async function createPost({ userId, title, content, imageUrls}) {
   logger("/04_service/posts.js createPost",
@@ -17,12 +20,13 @@ export async function createPost({ userId, title, content, imageUrls}) {
     throw new ApiError(400, "토큰 형식이 올바르지 않습니다.")
   }
   const user = await userRepository.findById(userId)
+  if (!user) throw new ApiError(401, "로그인이 필요합니다.")
 
-  const post = await postRepository.create({ 
+  const post = await withActiveUser(userId, async session => (await Post.create([{
     authorId: userId,
     authorUserid: user.userid,
     title, content, imageUrls
-  })
+  }], { session }))[0])
 
   return { postId: post._id, createdAt: post.createdAt} 
 }
@@ -86,7 +90,7 @@ export async function getById(postId) {
  *
  *  업데이터 실패하면 null 반환
  */
-export async function updatePost({ postId, userId, title, content, imageUrls }) {
+export async function updatePost({ postId, userId, title, content, imageUrls, newImageUrls = [] }) {
   // 사용자가 postId의 주인이 맞는지 확인하기 (boolean)
   if (!mongoose.isValidObjectId(postId) || !mongoose.isValidObjectId(userId)) {
     throw new ApiError(400, "PostId 또는 UserId 형식이 올바르지 않습니다.")
@@ -98,7 +102,22 @@ export async function updatePost({ postId, userId, title, content, imageUrls }) 
     throw new ApiError(403, "authorization forbidden", {})
   }
 
-  return await postRepository.updatePost({ postId, title, content, imageUrls })
+  const session = await mongoose.startSession()
+  let updated
+  try {
+    await session.withTransaction(async () => {
+      const original = await Post.findOne({ _id: postId, authorId: userId }).session(session)
+      if (!original) throw new ApiError(404, "게시글을 찾을 수 없습니다.")
+      if (imageUrls.some(url => !original.imageUrls.includes(url) && !newImageUrls.includes(url))) {
+        throw new ApiError(400, "기존 게시글의 이미지 경로만 유지할 수 있습니다.")
+      }
+      updated = await Post.findOneAndUpdate({ _id: postId, authorId: userId },
+        { title, content, imageUrls: [...new Set(imageUrls)] }, { new: true, runValidators: true, session })
+      await queueImageCleanup(original.imageUrls.filter(url => !imageUrls.includes(url)), session)
+    })
+  } finally { await session.endSession() }
+  await drainImageCleanup()
+  return updated
 }
 
 /**
@@ -126,11 +145,14 @@ export async function removeByPostId({ postId, userId }){
 
   try {
     await session.withTransaction(async () => {
+      const original = await Post.findOne({ _id: postId, authorId: userId }).session(session)
+      if (!original) throw new ApiError(404, "게시글을 찾을 수 없습니다.")
       await commentRepository.deleteAllByPostId({ postId, session })
 
       await bookmarkRepository.deleteAllByPostId({ postId, session })
 
       const deletePost = await postRepository.deleteByPostId({ postId, session })
+      await queueImageCleanup(original.imageUrls, session)
 
       if(!deletePost) {
         return
@@ -145,6 +167,7 @@ export async function removeByPostId({ postId, userId }){
     await session.endSession()
   }
 
+  await drainImageCleanup()
   return true
 }
 
@@ -166,7 +189,7 @@ export async function getBookmarkedPostsByUserId({ userId }) {
       .map((b) => ({
         postId: b.postId._id,
         title: b.postId.title,
-        authorUserId: b.postId.authorUserId,
+        authorUserid: b.postId.authorUserid,
         viewCount: b.postId.viewCount,
         createdAt: b.postId.createdAt,
         bookmarkedAt: b.createdAt

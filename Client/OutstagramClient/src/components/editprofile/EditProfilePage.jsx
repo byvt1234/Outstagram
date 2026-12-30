@@ -1,7 +1,8 @@
+import config from "../../utils/config"
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
-const API_URL = "http://localhost:8080/api/users";
+const API_URL = config.api.baseUrl + "/users"
 
 function EditProfilePage() {
     const navigate = useNavigate();
@@ -51,7 +52,7 @@ function EditProfilePage() {
         }
 
         if (!token) {
-            navigate("/login");
+            navigate("/");
             return;
         }
 
@@ -105,8 +106,6 @@ function EditProfilePage() {
             if (!response.ok) {
                 throw new Error(data.message || "회원정보 수정에 실패했습니다.");
             }
-
-            alert(data.message || "회원정보가 수정되었습니다.");
 
             navigate("/mypage");
         } catch (error) {

@@ -3,13 +3,13 @@ import {ApiError} from "../102_utils/api/ApiError.js";
 
 //댓글 생성 
 
-export async function addComment(postId,user_id,userid,content){
-    return await Comment.create({
+export async function addComment(postId,user_id,userid,content,session){
+    return (await Comment.create([{
         postId,
         authorId: user_id,
         authorUserid: userid,
         content,
-    })
+    }], { session }))[0]
 }
 //댓글 조희
 export async function getComment(postId){

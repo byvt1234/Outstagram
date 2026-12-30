@@ -1,6 +1,5 @@
 export default function handleLogout({ navigate }) {
-  localStorage.setItem("token", "")
-  localStorage.setItem("userid", "")
-
-  navigate("/")
+  localStorage.removeItem("token")
+  localStorage.removeItem("userid")
+  navigate("/", { replace: true })
 }

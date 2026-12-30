@@ -1,8 +1,9 @@
+import config from "../../utils/config"
 import { useState } from "react"
 import styles from "./SignupForm.module.css"
 import { useNavigate } from "react-router"
 
-const API_BASE_URL = "http://localhost:8080/api"
+const API_BASE_URL = config.api.baseUrl + ""
 
 export default function SignupForm() {
 

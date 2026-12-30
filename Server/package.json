@@ -4,7 +4,8 @@
   "description": "",
   "main": "app.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test:integration": "node --test tests/mongodb.integration.mjs",
+    "test": "node --test tests/*.test.js",
     "start": "node app.js",
     "dev": "nodemon app.js"
   },

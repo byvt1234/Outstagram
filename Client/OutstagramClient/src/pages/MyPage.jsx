@@ -1,10 +1,10 @@
+import apiFetch, { readApiResponse } from "../api/apiClient";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import DeleteAccount from "../components/deleteaccount/DeleteAccount";
 import DeleteAccountModel from "../components/deleteaccount/DeleteAccount";
 import config from "../utils/config";
 
-const API_URL = "http://localhost:8080/api/users";
+const API_URL = config.api.baseUrl + "/users"
 
 function MyPage() {
     const navigate = useNavigate();
@@ -28,45 +28,22 @@ function MyPage() {
      * GET /api/users/me
      */
     useEffect(() => {
-        async function getMyProfile() {
-            try {
-                setIsLoading(true);
-                setErrorMessage("");
-
-                console.log("MyPage getMyProfilie - token: ", token)
-
-                const response = await fetch(`${API_URL}/me`, {
-                    method: "GET",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${token}`,
-                    },
-                });
-
-                const data = await response.json();
-                
-                if (!response.ok) {
-                  console.log("/auth/uers/me failed")
-                  throw new Error(data.message || "회원정보 조회에 실패했습니다.");
-                }
-
-                setUser(data.user);
-            } catch (error) {
-                console.error(error);
-                setErrorMessage(error.message);
-            } finally {
-                setIsLoading(false);
+        const controller = new AbortController();
+        Promise.all([
+            apiFetch({ path: "/users/me", options: { signal: controller.signal } }).then(readApiResponse),
+            apiFetch({ path: "/users/me/posts", options: { signal: controller.signal } }).then(readApiResponse),
+        ]).then(([profile, postData]) => {
+            if (!controller.signal.aborted) {
+                setUser(profile.user);
+                setPosts(postData.data.posts);
             }
-        }
-
-        // if (!token) {
-        //     navigate("/login");
-        //     return;
-        // }
-
-        getMyProfile();
-        handlePostsTab()
-    }, [navigate, token]);
+        }).catch(error => {
+            if (!controller.signal.aborted) setErrorMessage(error.message);
+        }).finally(() => {
+            if (!controller.signal.aborted) setIsLoading(false);
+        });
+        return () => controller.abort();
+    }, [token]);
 
     /**
      * 게시물 탭을 눌렀을 때 실행
@@ -149,14 +126,12 @@ function MyPage() {
             const data = await response.json();
 
             if (!response.ok) {
-              alert(data.message || "회원탈퇴에 실패했습니다.")
                 throw new Error(data.message || "회원탈퇴에 실패했습니다.");
             }
 
             // 탈퇴 후 JWT 제거
             localStorage.removeItem("token");
-
-            alert(data.message || "회원탈퇴가 완료되었습니다.");
+            localStorage.removeItem("userid");
 
             navigate("/", {
                 replace: true,
@@ -178,7 +153,7 @@ function MyPage() {
         return (
             <div className="page-message">
                 <p>{errorMessage || "회원정보를 불러올 수 없습니다."}</p>
-                <button type="button" onClick={() => navigate("/login")}>
+                <button type="button" onClick={() => navigate("/")}>
                     로그인 화면으로 이동
                 </button>
             </div>

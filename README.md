@@ -4,7 +4,7 @@
 last update: `2026-07-22 12:54:30`
 
 ## 팀원
-| 이름 | 역할                                        | 
+| 이름 | 역할                                        |
 |---|---------------------------------------------|
 | 박건희 | 팀장, UI 디자인                             |
 | 심형준 | 팀원, UI 디자인                             |
@@ -32,7 +32,7 @@ last update: `2026-07-22 12:54:30`
 
 ## Project Structure
 
-- `Client/`: 프론트 프로젝트 
+- `Client/`: 프론트 프로젝트
 - `Server/`: 노드 서버 프로젝트
   - `Server/01_router`: API 라우터
   - `Server/02_middleware`: 인증, 업로드 미들웨어
@@ -46,28 +46,32 @@ last update: `2026-07-22 12:54:30`
 
 ## Docs
 
+- [유지보수 기록 및 검증 방법](docs/maintenance-review.md)
+
 - [API]
 - [Database]
 - [API]
 
 ## How to execute
- ```bash
+```bash
 cd Server
 npm install
 npm run dev
+```
+
+다른 터미널에서 클라이언트를 실행합니다.
+
+```bash
+cd Client/OutstagramClient
+npm install
+npm run dev
+```
 
 ## Environment Variables
 
-.env.example을 참고해서 Server/.env를 생성합니다.
+각 프로젝트의 `.env.example`을 참고해 `.env`를 생성합니다. 서버에는 `JWT_SECRET`, `JWT_EXPIRES_SEC`, `BCRYPT_SALT_ROUNDS`, `DB_HOST`, 호스트·클라이언트 주소와 업로드 경로를 설정합니다. 클라이언트의 `VITE_API_BASE_URL`은 서버 API 주소를 가리켜야 합니다.
 
-JWT_SECRET=
-JWT_EXPIRES_SEC=
-BCRYPT_SALT_ROUNDS=
-HOST_PORT=
-HOST_ADDRESS=
-DB_HOST=
-MULTER_UPLOAD_DIR=
-```
+DB는 트랜잭션을 지원하는 MongoDB Atlas 또는 replica set이어야 합니다. 검증 방법과 이미지 정리 동작은 [유지보수 기록](docs/maintenance-review.md)에 정리했습니다.
 
 ## Timeline
 - [`2026-07-21`]
@@ -75,4 +79,4 @@ MULTER_UPLOAD_DIR=
   - 프로젝트 구조 및 Git 준비
   - Figma UI 프로토타이핑
 - [`2026-07-22`]
-  - 프로젝트 초기화 완료 및 [Git Repository](https://github.com/hurwan0629/Outstagram) 생성 
+  - 프로젝트 초기화 완료 및 [Git Repository](https://github.com/hurwan0629/Outstagram) 생성

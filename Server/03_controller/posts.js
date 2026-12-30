@@ -2,13 +2,14 @@ import * as postService from "../04_service/posts.js"
 import * as bookmarkService from "../04_service/bookmarks.js"
 import {ApiError} from "../102_utils/api/ApiError.js";
 import logger from "../102_utils/log.js";
+import { acceptRequestUploads } from "../04_service/file-cleanup.js"
 
 // 포스트를 작성하는 함수
 export async function createPost(req, res) {
   const { title, content } = req.body
   const files = req.files || []
 
-  if (!title?.trim() || !content?.trim()) {
+  if (typeof title !== "string" || typeof content !== "string" || !title.trim() || !content.trim()) {
       throw new ApiError(400, "title과 content 값이 비어있습니다.")
   }
 
@@ -17,6 +18,7 @@ export async function createPost(req, res) {
   })
 
   const post = await postService.createPost({ userId: req.id, title, content, imageUrls})
+  await acceptRequestUploads(req)
 
   return res.status(201).json({
       success: true,
@@ -66,7 +68,7 @@ export async function getPosts(req, res) {
     page = page < 1 ? 1 : page
     size = Number(size)
     size = size < 1 ? 1 : size
-    if (!Number.isInteger(page) || !Number.isInteger(size)) {
+    if (!Number.isInteger(page) || !Number.isInteger(size) || size > 100) {
         throw new ApiError(400, "page, size가 숫자여야합니다.")
     }
 
@@ -74,6 +76,7 @@ export async function getPosts(req, res) {
     if(!["latest", "newest", "mostViewed"].includes(sort)) {
         sort = "newest"
     }
+    if (typeof keyword !== "string" || keyword.length > 100) throw new ApiError(400, "검색어는 100자 이내로 입력해주세요.")
     // 그대로 반환 가능한 응답 데이터 뽑아주기
     const { posts, pagination }
             = await postService.getPosts({ page, size , keyword , sort })
@@ -150,7 +153,7 @@ export async function updatePost(req, res) {
     // 내용
     const { title, content } = req.body
 
-    if (!title?.trim() || !content?.trim()) {
+    if (typeof title !== "string" || typeof content !== "string" || !title.trim() || !content.trim()) {
         throw new ApiError(400, "title과 content 값이 비어있습니다.")
     }
 
@@ -163,6 +166,14 @@ export async function updatePost(req, res) {
     }
 
     // 새로 받은 이미지 뽑아서 쓰기
+    if (!Array.isArray(existingImageUrls) || existingImageUrls.some(url => typeof url !== "string")) {
+        throw new ApiError(400, "existingImageUrls는 이미지 경로 배열이어야 합니다.")
+    }
+    const originalPost = await postService.getById(postId)
+    if (!originalPost) throw new ApiError(404, "게시글을 찾을 수 없습니다.")
+    if (existingImageUrls.some(url => !originalPost.imageUrls.includes(url))) {
+        throw new ApiError(400, "기존 게시글의 이미지 경로만 유지할 수 있습니다.")
+    }
     const newImageUrls = (req.files || []).map((file) => {
         return `/uploads/posts/${file.filename}`
     })
@@ -170,12 +181,11 @@ export async function updatePost(req, res) {
     const imageUrls = [...existingImageUrls, ...newImageUrls]
 
     if (imageUrls.length > 3) {
-        return res.status(400).json({
-            message: "이미지는 최대 3개까지 등록할 수 있습니다."
-        })
+        throw new ApiError(400, "이미지는 최대 3개까지 등록할 수 있습니다.")
     }
 
-    const updatedPost = await postService.updatePost({ postId, userId, title, content, imageUrls })
+    const updatedPost = await postService.updatePost({ postId, userId, title, content, imageUrls, newImageUrls })
+    await acceptRequestUploads(req)
 
     if(!updatedPost) {
         return res.status(404).json({

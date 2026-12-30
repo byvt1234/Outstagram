@@ -26,7 +26,7 @@ function DeleteAccountModel({
                 
                 <p>정말 회원 탈퇴하시겠습니까?</p>
                 <p className="delete-warning">
-                    탈퇴한 회원정보는 복구할 수 없습니다.
+                    회원정보와 작성한 게시글·댓글·북마크가 삭제됩니다. 작성한 게시글의 댓글과 북마크도 함께 삭제되며 복구할 수 없습니다.
                 </p>
 
                 <input 

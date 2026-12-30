@@ -10,16 +10,19 @@
 import multer from "multer"
 import { createUUIDFileName } from "../102_utils/crypto.js"
 import { config } from "../config.js"
+import { mkdir } from "node:fs"
+import { ApiError } from "../102_utils/api/ApiError.js"
+import { stageUpload } from "../04_service/file-cleanup.js"
 
 // multer() 설정 시에 메모리에 적재하지 않고 그대로 디스크게 저장하는 경우 경로와 파일 이름을 저장해주는 두 함수 생성해주기
 const storage = multer.diskStorage({
   destination(req, file, cb) {
-    cb(null, config.host.multerUploadDir)
+    mkdir(config.host.multerUploadDir, { recursive: true }, error => cb(error, config.host.multerUploadDir))
   },
 
   filename(req, file, cb) {
     const filename = createUUIDFileName({ originalName: file.originalname, userId: req.id })
-    cb(null, filename)
+    stageUpload(filename).then(() => cb(null, filename), cb)
   }
 })
 
@@ -29,7 +32,7 @@ const fileFilter = (req, file, cb) => {
     return cb(null, true)
   }
   
-  cb(new Error("image file only"))
+  cb(new ApiError(400, "이미지 파일만 업로드할 수 있습니다."))
 }
 
 const upload = multer({

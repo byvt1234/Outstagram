@@ -1,8 +1,9 @@
+import config from "../utils/config"
 import { useState } from "react"
 import { useNavigate } from "react-router"
 
 
-const LOGIN_API_URL = "http://localhost:8080/api/auth/login"
+const LOGIN_API_URL = config.api.baseUrl + "/auth/login"
 
 
 // 로그인
@@ -61,16 +62,20 @@ export default function LandingPage() {
 
     return (
         <main className="container">
-            <h1 style={{ fontSize: "2.5rem", marginBottom: "30px" }}><strong>Outstargram</strong></h1>
+            <p className="eyebrow">WELCOME BACK</p>
+            <h1>반가워요, Outstagram</h1>
+            <p className="intro">당신의 오늘을 기록하고, 서로의 이야기를 만나보세요.</p>
 
             {/* 아이디 비밀번호 입력창 */}
             <form className="login-form" onSubmit={e => handleSubmit(e, navigate)}>
                 <div>
-                    <input id="userid" type="text" placeholder="아이디를 입력하세요" value={userid}
+                    <label htmlFor="userid">아이디</label>
+                    <input id="userid" autoComplete="username" type="text" placeholder="아이디를 입력하세요" value={userid}
                         onChange={(e) => setUserid(e.target.value)} />
                 </div>
                 <div>
-                    <input id="password" type="password" placeholder="비밀번호를 입력하세요" value={password}
+                    <label htmlFor="password">비밀번호</label>
+                    <input id="password" autoComplete="current-password" type="password" placeholder="비밀번호를 입력하세요" value={password}
                         onChange={(e) => setPassword(e.target.value)} />
                 </div>
 

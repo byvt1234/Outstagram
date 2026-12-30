@@ -20,7 +20,7 @@ export async function signup(req, res) {
         } = req.body
 
         // 2. 필수 입력값 확인
-        if (!userid || !password || !name || !nickName || !email) {
+        if ([userid, password, name, nickName, email].some(value => typeof value !== "string" || !value.trim())) {
             return res.status(400).json({
                 message: "필수 입력값을 모두 입력해주세요."
             })
@@ -122,7 +122,10 @@ export async function signup(req, res) {
 export async function login(req, res) {
     const { userid, password } = req.body
 
-    const user = await userRepository.findByUserIdIncludePassword(userid)
+    if (typeof userid !== "string" || !userid.trim() || typeof password !== "string" || !password) {
+        throw new ApiError(400, "아이디와 비밀번호를 입력해주세요.")
+    }
+    const user = await userRepository.findByUserIdIncludePassword(userid.trim())
 
     // 아이디 확인
     if (!user) {
